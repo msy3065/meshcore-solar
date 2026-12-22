@@ -1,5 +1,8 @@
 # meshcore-solar
 
+> [!WARNING]
+> **Untested on real hardware.** These changes have only been built, never run on a real board. Sleep, wake, sleep current and the voltage readings are all unverified. Bench-test with an adjustable power supply before flashing a repeater you can't easily reach, and use at your own risk.
+
 A fork of [MeshCore](https://github.com/meshcore-dev/MeshCore) with one change: **repeaters that survive a flat battery**.
 
 Solar-powered MeshCore repeaters can hang when the battery runs flat. When the sun brings the voltage back, the board often doesn't restart properly and needs a manual power cycle (see upstream issue [#3883](https://github.com/meshcore-dev/MeshCore/issues/3883)). This fork makes the repeater go to sleep before the battery gets that low, and start again only when the battery has recovered.
@@ -8,7 +11,7 @@ Everything else is unchanged MeshCore.
 
 ## Status
 
-**Experimental. Built, not yet tested on real hardware.** Bench-test before putting it on a mast.
+**Experimental. Built, not yet tested on real hardware.** This section will be updated once the bench test has been done.
 
 ## Boards
 
