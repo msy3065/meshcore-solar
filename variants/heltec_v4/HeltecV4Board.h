@@ -41,4 +41,10 @@ public:
   }
   float getAdcMultiplier() const override { return adc_mult; }
   const char* getManufacturerName() const override;
+
+#ifdef LOW_BATT_SLEEP
+  // solar-fixes: low-battery deep sleep with timer wake (see examples/simple_repeater/LowBattSleep.h)
+  void lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uint16_t min_valid_mv);
+  void enterLowBattSleep(uint32_t wake_secs);
+#endif
 };
