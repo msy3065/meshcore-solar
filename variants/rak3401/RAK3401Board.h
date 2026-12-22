@@ -20,6 +20,16 @@ public:
   RAK3401Board() : NRF52Board("RAK3401_OTA") {}
   void begin();
 
+#if defined(LOW_BATT_SLEEP) && defined(NRF52_POWER_MANAGEMENT)
+  // solar-fixes: runtime low-battery sleep. Display off, SX1262 to sleep, GPS off,
+  // then initiateShutdown(): FEM (IO3) and PA boost/3V3_S (WB_IO2) LOW,
+  // LPCOMP + VBUS wake armed, SYSTEMOFF. Does not return.
+  void enterLowBattSleep() {
+    shutdownPeripherals();
+    initiateShutdown(SHUTDOWN_REASON_LOW_VOLTAGE);
+  }
+#endif
+
   #define BATTERY_SAMPLES 8
 
   uint16_t getBattMilliVolts() override {

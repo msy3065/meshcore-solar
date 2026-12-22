@@ -2,6 +2,7 @@
 #include <Mesh.h>
 
 #include "MyMesh.h"
+#include "LowBattSleep.h"   // solar-fixes, only active with -D LOW_BATT_SLEEP
 
 #ifdef ETHERNET_ENABLED
   #define ETHERNET_CLI_BANNER "MeshCore Repeater CLI"
@@ -31,6 +32,11 @@ static unsigned long userBtnDownAt = 0;
 #endif
 
 void setup() {
+#if defined(LOW_BATT_SLEEP) && defined(ESP32)
+  // solar-fixes: first thing on every boot/wake, before serial, radio and display:
+  // go straight back to deep sleep while the battery is below the resume voltage.
+  board.lowBattBootCheck(LOW_BATT_RESUME_MV, LOW_BATT_WAKE_SECS, LOW_BATT_MIN_VALID_MV);
+#endif
   Serial.begin(115200);
   delay(1000);
 
@@ -196,6 +202,10 @@ void loop() {
   ui_task.loop();
 #endif
   rtc_clock.tick();
+
+#ifdef LOW_BATT_SLEEP
+  lowBattLoop();   // solar-fixes: may not return (low-battery sleep)
+#endif
 
 #ifdef HAS_EXTERNAL_WATCHDOG
   external_watchdog.loop();
