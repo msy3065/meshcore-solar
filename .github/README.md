@@ -1,0 +1,47 @@
+# meshcore-solar
+
+A fork of [MeshCore](https://github.com/meshcore-dev/MeshCore) with one change: **repeaters that survive a flat battery**.
+
+Solar-powered MeshCore repeaters can hang when the battery runs flat. When the sun brings the voltage back, the board often doesn't restart properly and needs a manual power cycle (see upstream issue [#3883](https://github.com/meshcore-dev/MeshCore/issues/3883)). This fork makes the repeater go to sleep before the battery gets that low, and start again only when the battery has recovered.
+
+Everything else is unchanged MeshCore.
+
+## Status
+
+**Experimental. Built, not yet tested on real hardware.** Bench-test before putting it on a mast.
+
+## Boards
+
+| Board | Build (PlatformIO env) |
+|---|---|
+| RAK WisMesh 1W Booster (RAK3401 + RAK13302) | `RAK_3401_repeater` |
+| Heltec V4 (V4.2 / V4.3) | `heltec_v4_repeater` |
+
+Only the repeater firmware for these two boards is changed.
+
+## What it does
+
+- **RAK3401:** turns MeshCore's nRF52 boot-voltage protection back on (disabled upstream since v1.18.0 because a fixed limit breaks LiFePO4 cells). Below the resume voltage the board won't start; it sleeps and wakes by itself when the voltage rises.
+- **Both boards, while running:** the battery is checked every 60 s, averaged and never during transmit. After 3 readings in a row below the sleep voltage, the repeater goes to deep sleep.
+  - RAK: radio and 1 W amplifier off, nRF52 SYSTEMOFF, wakes on rising voltage or USB power.
+  - Heltec V4: radio asleep, amplifier supply and battery-measurement pins held off, ESP32-S3 deep sleep, wakes every 15 min and checks the battery first thing.
+
+Defaults are for Li-ion (18650) cells and are build flags:
+
+| Flag | Default |
+|---|---|
+| `LOW_BATT_SLEEP_MV` | 3300 (sleep below 3.30 V) |
+| `LOW_BATT_RESUME_MV` (Heltec) / `PWRMGT_VOLTAGE_BOOTLOCK` (RAK) | 3600 (start at 3.60 V or more) |
+
+On the RAK the hardware wake comparator only has fixed steps; it wakes at about 3.78 V.
+**For LiFePO4 or other chemistries, change these before building.**
+
+## Branches
+
+- `solar-fixes` (default): our changes on top of the latest MeshCore repeater release.
+- `main`: unchanged copy of upstream MeshCore.
+
+## Credits
+
+- MeshCore by Scott Powell and the MeshCore contributors, MIT license (see `license.txt`).
+- Changes in this fork written by **Claude** (Anthropic's AI coding assistant) for **[msy3065](https://github.com/msy3065)**, who runs the repeaters and decided what to change.
