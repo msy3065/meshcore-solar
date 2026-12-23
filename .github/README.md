@@ -32,6 +32,11 @@ Only the repeater firmware for these two boards is changed.
   - RAK: the nRF52840 power-fail warning (supply below 2.8 V) switches the 1 W amplifier off at once and puts the board in the same sleep, without waiting for the next check.
   - Heltec V4: after a brownout reset the board sleeps 15 min before trying again, even if the battery looks fine at rest. This stops a boot, transmit, brownout loop on a weak pack.
   - `get pwrmgt.bootreason` shows why the board last slept (and on the Heltec, how many brownouts since power-on).
+- **Read-only CLI** (remote or serial, no app update needed):
+  - `get lowbatt`: last battery reading, low count, thresholds, chip temperature
+  - `get lowbatt.minmax`: lowest and highest reading since start
+  - `get lowbatt.history`: lowest reading per hour for the last 24 h (Heltec: kept through its sleep, sleeping hours shown as `z`)
+  - `get lowbatt.sleeps`: why it last slept, boot voltage, sleep and brownout counts
 
 Defaults are for Li-ion (18650) cells and are build flags:
 
