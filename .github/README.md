@@ -28,6 +28,10 @@ Only the repeater firmware for these two boards is changed.
 - **Both boards, while running:** the battery is checked every 60 s, averaged and never during transmit. After 3 readings in a row below the sleep voltage, the repeater goes to deep sleep.
   - RAK: radio and 1 W amplifier off, nRF52 SYSTEMOFF, wakes on rising voltage or USB power.
   - Heltec V4: radio asleep, amplifier supply and battery-measurement pins held off, ESP32-S3 deep sleep, wakes every 15 min and checks the battery first thing.
+- **Brownouts:**
+  - RAK: the nRF52840 power-fail warning (supply below 2.8 V) switches the 1 W amplifier off at once and puts the board in the same sleep, without waiting for the next check.
+  - Heltec V4: after a brownout reset the board sleeps 15 min before trying again, even if the battery looks fine at rest. This stops a boot, transmit, brownout loop on a weak pack.
+  - `get pwrmgt.bootreason` shows why the board last slept (and on the Heltec, how many brownouts since power-on).
 
 Defaults are for Li-ion (18650) cells and are build flags:
 
@@ -35,6 +39,7 @@ Defaults are for Li-ion (18650) cells and are build flags:
 |---|---|
 | `LOW_BATT_SLEEP_MV` | 3300 (sleep below 3.30 V) |
 | `LOW_BATT_RESUME_MV` (Heltec) / `PWRMGT_VOLTAGE_BOOTLOCK` (RAK) | 3600 (start at 3.60 V or more) |
+| `LOW_BATT_POFWARN` (RAK) | on (power-fail warning at 2.8 V) |
 
 On the RAK the hardware wake comparator only has fixed steps; it wakes at about 3.78 V.
 **For LiFePO4 or other chemistries, change these before building.**
