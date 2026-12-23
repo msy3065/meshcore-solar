@@ -49,6 +49,15 @@ Defaults are for Li-ion (18650) cells and are build flags:
 On the RAK the hardware wake comparator only has fixed steps; it wakes at about 3.78 V.
 **For LiFePO4 or other chemistries, change these before building.**
 
+## Notes and tests
+
+The `solar/` folder has what is needed to check and maintain the changes:
+
+- `solar/PATCHES.md`: what each patch does, why, and what to check when rebasing onto a new MeshCore release
+- `solar/TESTING.md`: what was tested without hardware, and what was not
+- `solar/BENCH-TEST.md`: the bench test to do with an adjustable power supply before a build goes on a repeater
+- `solar/tests/run.sh`: host tests of the low-battery code (g++ on a PC, no board needed)
+
 ## Branches
 
 - `solar-fixes` (default): our changes on top of the latest MeshCore repeater release.
