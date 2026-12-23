@@ -42,6 +42,7 @@ void RAK3401Board::initiateShutdown(uint8_t reason) {
 #include <nrfx_power.h>
 
 static volatile bool low_batt_pof_tripped = false;
+static bool low_batt_pof_armed = false;
 
 static void lowBattPofHandler(void) {
   digitalWrite(SX126X_POWER_EN, LOW);   // SKY66122 off: stop the 1 W load at once
@@ -60,11 +61,13 @@ void RAK3401Board::lowBattPofInit() {
   if (sd_enabled) return;                 // SoftDevice owns POWER: not armed
   nrfx_power_pof_init(&cfg);
   nrfx_power_pof_enable(&cfg);
+  low_batt_pof_armed = true;
   // The POWER_CLOCK interrupt itself is already enabled (priority 7) by
   // nrfx_power_init(), which TinyUSB calls at startup.
 }
 
 bool RAK3401Board::lowBattPofTripped() const { return low_batt_pof_tripped; }
+bool RAK3401Board::lowBattPofArmed() const { return low_batt_pof_armed; }
 #endif
 
 void RAK3401Board::begin() {

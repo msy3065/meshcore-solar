@@ -9,6 +9,10 @@
   #define ADC_MULTIPLIER 5.42
 #endif
 
+#ifdef LOW_BATT_SLEEP
+bool lowBattCli(const char* command, char* reply);   // solar-fixes: examples/simple_repeater/LowBattSleep.h
+#endif
+
 class HeltecV4Board : public ESP32Board {
   KeyValueStore* _prefs = NULL;
 
@@ -51,6 +55,9 @@ public:
   #define LOW_BATT_KIND_BROWNOUT 0x57   // 'W'
   uint8_t low_batt_last_kind = 0;
   uint16_t low_batt_boot_brownouts = 0;
+  uint16_t low_batt_boot_sleeps = 0;     // low-battery / brownout sleeps since power-on
+  uint16_t low_batt_boot_mv = 0;         // battery at this start (boot check)
+  uint32_t low_batt_boot_slept_secs = 0; // time in the sleep that ended with this start
   uint8_t getShutdownReason() const override { return low_batt_last_kind; }
   const char* getShutdownReasonString(uint8_t reason) override;
 #endif

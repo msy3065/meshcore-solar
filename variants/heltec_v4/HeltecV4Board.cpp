@@ -87,6 +87,9 @@ void HeltecV4Board::attachDynamicPrefs(KeyValueStore* prefs) {
 }
 
 bool HeltecV4Board::handleCommand(const char* command, uint32_t sender_timestamp, char* reply) {
+#ifdef LOW_BATT_SLEEP
+  if (lowBattCli(command, reply)) return true;   // solar-fixes: read-only "get lowbatt*"
+#endif
   if (strcmp(command, "get radio.fem.rxgain") == 0) {
     if (!loRaFEMControl.isLnaCanControl()) {
       strcpy(reply, "Error: unsupported");
@@ -140,6 +143,8 @@ RTC_DATA_ATTR static float low_batt_adc_mult = 0;   // user's adc.multiplier, fo
 RTC_DATA_ATTR static uint32_t low_batt_stats_magic = 0;
 RTC_DATA_ATTR static uint16_t low_batt_brownouts = 0;   // brownout resets since power-on
 RTC_DATA_ATTR static uint8_t low_batt_sleep_kind = 0;   // why the current sleep began
+RTC_DATA_ATTR static uint16_t low_batt_sleeps = 0;      // low-battery / brownout sleeps since power-on
+RTC_DATA_ATTR static uint16_t low_batt_wakes = 0;       // timer wakes in the current sleep
 
 // Park the pins that would otherwise draw current in deep sleep (research-heltec-v4-sleep.md §2):
 //  GPIO7  VFEM_Ctrl: R41 pulls the FEM LDO enable HIGH, so it must be held LOW.
@@ -199,7 +204,10 @@ void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uin
     low_batt_stats_magic = LOW_BATT_STATS_MAGIC;   // first start, or RTC memory lost
     low_batt_brownouts = 0;
     low_batt_sleep_kind = 0;
+    low_batt_sleeps = 0;
+    low_batt_wakes = 0;
   }
+  if (from_low_batt_sleep && low_batt_wakes < 0xFFFF) low_batt_wakes++;
   if (brownout && low_batt_brownouts < 0xFFFF) low_batt_brownouts++;
 
   // Read the battery. ADC_Ctrl may still be held LOW from the last sleep.
@@ -220,6 +228,8 @@ void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uin
       lowBattRadioSleepRaw();       // cold boot / brownout: radio state unknown, put it to sleep
       low_batt_adc_mult = 0;        // unknown until the firmware has run once
       low_batt_sleep_kind = brownout ? LOW_BATT_KIND_BROWNOUT : LOW_BATT_KIND_LOW;
+      if (low_batt_sleeps < 0xFFFF) low_batt_sleeps++;
+      low_batt_wakes = 0;
     }
     // else: radio is still asleep from the last sleep, NSS still held HIGH
     low_batt_magic = LOW_BATT_MAGIC;
@@ -232,6 +242,9 @@ void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uin
   // battery OK (or no plausible reading, e.g. USB only): boot normally
   low_batt_last_kind = from_low_batt_sleep ? low_batt_sleep_kind : 0;   // for get pwrmgt.bootreason
   low_batt_boot_brownouts = low_batt_brownouts;
+  low_batt_boot_sleeps = low_batt_sleeps;
+  low_batt_boot_mv = mv;
+  low_batt_boot_slept_secs = from_low_batt_sleep ? (uint32_t)low_batt_wakes * wake_secs : 0;
   low_batt_magic = 0;
   gpio_deep_sleep_hold_dis();
   digitalWrite(PIN_ADC_CTRL, LOW);
@@ -241,6 +254,8 @@ void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uin
 void HeltecV4Board::enterLowBattSleep(uint32_t wake_secs) {
   low_batt_magic = LOW_BATT_MAGIC;
   low_batt_sleep_kind = LOW_BATT_KIND_LOW;
+  if (low_batt_sleeps < 0xFFFF) low_batt_sleeps++;
+  low_batt_wakes = 0;
   low_batt_adc_mult = adc_mult;
 #ifdef DISPLAY_CLASS
   display.turnOff();                // releases Vext before GPIO36 is made an input

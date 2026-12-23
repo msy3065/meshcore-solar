@@ -9,6 +9,10 @@
 #define  ADC_MULTIPLIER   (3 * 1.73 * 1.187 * 1000)
 
 #define PIN_3V3_EN (34)
+
+#if defined(LOW_BATT_SLEEP) && defined(NRF52_POWER_MANAGEMENT)
+bool lowBattCli(const char* command, char* reply);   // solar-fixes: LowBattSleep.h
+#endif
 #define WB_IO2 PIN_3V3_EN
 
 class RAK3401Board : public NRF52BoardDCDC {
@@ -32,7 +36,13 @@ public:
   // solar-fixes: power-fail warning at VDD < 2.8 V (RAK3401Board.cpp)
   void lowBattPofInit();
   bool lowBattPofTripped() const;
+  bool lowBattPofArmed() const;
 #endif
+  // solar-fixes: read-only "get lowbatt*" CLI, defined in examples/simple_repeater/LowBattSleep.h
+  bool handleCommand(const char* command, uint32_t sender_timestamp, char* reply) override {
+    (void)sender_timestamp;
+    return lowBattCli(command, reply);
+  }
 #endif
 
   #define BATTERY_SAMPLES 8
