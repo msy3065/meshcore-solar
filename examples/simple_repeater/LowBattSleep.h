@@ -10,6 +10,14 @@
 //  - ESP32-S3 (Heltec V4): deep sleep, timer wake every LOW_BATT_WAKE_SECS;
 //    lowBattBootCheck() at the top of setup() sleeps again until the battery
 //    reads LOW_BATT_RESUME_MV or more.
+//
+// Brownout additions:
+//  - RAK3401 (-D LOW_BATT_POFWARN): the nRF52840 power-fail warning (VDD < 2.8 V)
+//    cuts the 1 W FEM from its interrupt; the next loop pass enters the same
+//    SYSTEMOFF sleep (shutdown reason "Power Fail").
+//  - Heltec V4: after a brownout reset, lowBattBootCheck() goes straight to the
+//    timed deep sleep (breaks a boot / transmit / brownout loop) and counts it.
+//  - Both: `get pwrmgt.bootreason` says why the board last slept.
 
 #ifdef LOW_BATT_SLEEP
 
@@ -40,8 +48,24 @@
 static unsigned long low_batt_next_check = (unsigned long)LOW_BATT_CHECK_SECS * 1000UL;
 static unsigned long low_batt_last_tx = 0;
 static uint8_t low_batt_count = 0;
+static bool low_batt_started = false;
 
 static void lowBattLoop() {
+  if (!low_batt_started) {   // first pass: report why we last slept, arm the power-fail warning
+    low_batt_started = true;
+    MESH_DEBUG_PRINTLN("LOWBATT: last shutdown: %s", board.getShutdownReasonString(board.getShutdownReason()));
+#ifdef LOW_BATT_POFWARN
+    board.lowBattPofInit();
+#endif
+  }
+#ifdef LOW_BATT_POFWARN
+  if (board.lowBattPofTripped()) {   // VDD fell below 2.8 V: the FEM is already off
+    Serial.printf("Power-fail warning: entering low-battery sleep\n");
+    Serial.flush();
+    board.enterLowBattSleep(SHUTDOWN_REASON_POWER_FAIL);
+  }
+#endif
+
   unsigned long now = millis();
   if (!radio_driver.isInRecvMode()) low_batt_last_tx = now;   // TX (or not yet in RX)
 

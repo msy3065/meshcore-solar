@@ -46,5 +46,12 @@ public:
   // solar-fixes: low-battery deep sleep with timer wake (see examples/simple_repeater/LowBattSleep.h)
   void lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uint16_t min_valid_mv);
   void enterLowBattSleep(uint32_t wake_secs);
+  // why the board last slept, for get pwrmgt.bootreason (set by lowBattBootCheck)
+  #define LOW_BATT_KIND_LOW      0x4C   // 'L'
+  #define LOW_BATT_KIND_BROWNOUT 0x57   // 'W'
+  uint8_t low_batt_last_kind = 0;
+  uint16_t low_batt_boot_brownouts = 0;
+  uint8_t getShutdownReason() const override { return low_batt_last_kind; }
+  const char* getShutdownReasonString(uint8_t reason) override;
 #endif
 };

@@ -24,10 +24,15 @@ public:
   // solar-fixes: runtime low-battery sleep. Display off, SX1262 to sleep, GPS off,
   // then initiateShutdown(): FEM (IO3) and PA boost/3V3_S (WB_IO2) LOW,
   // LPCOMP + VBUS wake armed, SYSTEMOFF. Does not return.
-  void enterLowBattSleep() {
+  void enterLowBattSleep(uint8_t reason = SHUTDOWN_REASON_LOW_VOLTAGE) {
     shutdownPeripherals();
-    initiateShutdown(SHUTDOWN_REASON_LOW_VOLTAGE);
+    initiateShutdown(reason);
   }
+#ifdef LOW_BATT_POFWARN
+  // solar-fixes: power-fail warning at VDD < 2.8 V (RAK3401Board.cpp)
+  void lowBattPofInit();
+  bool lowBattPofTripped() const;
+#endif
 #endif
 
   #define BATTERY_SAMPLES 8

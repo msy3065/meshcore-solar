@@ -134,6 +134,12 @@ bool HeltecV4Board::handleCommand(const char* command, uint32_t sender_timestamp
 #define LOW_BATT_MAGIC 0x4C424154UL   // "LBAT": set while in low-battery sleep
 RTC_DATA_ATTR static uint32_t low_batt_magic = 0;
 RTC_DATA_ATTR static float low_batt_adc_mult = 0;   // user's adc.multiplier, for the early check
+// Brownout record. RTC memory is not cleared by a deep-sleep wake; whether it survives
+// the S3's hardware brownout reset is not verified, so it is guarded by its own magic.
+#define LOW_BATT_STATS_MAGIC 0x4C425354UL   // "LBST"
+RTC_DATA_ATTR static uint32_t low_batt_stats_magic = 0;
+RTC_DATA_ATTR static uint16_t low_batt_brownouts = 0;   // brownout resets since power-on
+RTC_DATA_ATTR static uint8_t low_batt_sleep_kind = 0;   // why the current sleep began
 
 // Park the pins that would otherwise draw current in deep sleep (research-heltec-v4-sleep.md §2):
 //  GPIO7  VFEM_Ctrl: R41 pulls the FEM LDO enable HIGH, so it must be held LOW.
@@ -185,7 +191,16 @@ static void lowBattRadioSleepRaw() {
 }
 
 void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uint16_t min_valid_mv) {
-  bool from_low_batt_sleep = (esp_reset_reason() == ESP_RST_DEEPSLEEP && low_batt_magic == LOW_BATT_MAGIC);
+  esp_reset_reason_t rst = esp_reset_reason();
+  bool from_low_batt_sleep = (rst == ESP_RST_DEEPSLEEP && low_batt_magic == LOW_BATT_MAGIC);
+  bool brownout = (rst == ESP_RST_BROWNOUT);
+
+  if (low_batt_stats_magic != LOW_BATT_STATS_MAGIC || rst == ESP_RST_POWERON) {
+    low_batt_stats_magic = LOW_BATT_STATS_MAGIC;   // first start, or RTC memory lost
+    low_batt_brownouts = 0;
+    low_batt_sleep_kind = 0;
+  }
+  if (brownout && low_batt_brownouts < 0xFFFF) low_batt_brownouts++;
 
   // Read the battery. ADC_Ctrl may still be held LOW from the last sleep.
   gpio_hold_dis((gpio_num_t)PIN_ADC_CTRL);
@@ -197,11 +212,14 @@ void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uin
   uint16_t mv = getBattMilliVolts();
   adc_mult = ADC_MULTIPLIER;        // MyMesh::begin() applies the user's value later
 
-  if (mv >= min_valid_mv && mv < resume_mv) {
+  // After a brownout reset, sleep even if the battery reads fine at rest: a pack that
+  // collapses under the transmit load would otherwise loop boot -> TX -> brownout.
+  if (brownout || (mv >= min_valid_mv && mv < resume_mv)) {
     // still low: straight back to sleep, without starting radio, display or mesh
     if (!from_low_batt_sleep) {
-      lowBattRadioSleepRaw();       // cold boot: radio never put to sleep yet
+      lowBattRadioSleepRaw();       // cold boot / brownout: radio state unknown, put it to sleep
       low_batt_adc_mult = 0;        // unknown until the firmware has run once
+      low_batt_sleep_kind = brownout ? LOW_BATT_KIND_BROWNOUT : LOW_BATT_KIND_LOW;
     }
     // else: radio is still asleep from the last sleep, NSS still held HIGH
     low_batt_magic = LOW_BATT_MAGIC;
@@ -212,6 +230,8 @@ void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uin
   }
 
   // battery OK (or no plausible reading, e.g. USB only): boot normally
+  low_batt_last_kind = from_low_batt_sleep ? low_batt_sleep_kind : 0;   // for get pwrmgt.bootreason
+  low_batt_boot_brownouts = low_batt_brownouts;
   low_batt_magic = 0;
   gpio_deep_sleep_hold_dis();
   digitalWrite(PIN_ADC_CTRL, LOW);
@@ -220,6 +240,7 @@ void HeltecV4Board::lowBattBootCheck(uint16_t resume_mv, uint32_t wake_secs, uin
 
 void HeltecV4Board::enterLowBattSleep(uint32_t wake_secs) {
   low_batt_magic = LOW_BATT_MAGIC;
+  low_batt_sleep_kind = LOW_BATT_KIND_LOW;
   low_batt_adc_mult = adc_mult;
 #ifdef DISPLAY_CLASS
   display.turnOff();                // releases Vext before GPIO36 is made an input
@@ -228,5 +249,14 @@ void HeltecV4Board::enterLowBattSleep(uint32_t wake_secs) {
   lowBattParkPins();
   // display off, SX1262 sleep + NSS held HIGH, GPS off, timer wake, deep sleep
   enterDeepSleep(wake_secs);
+}
+
+const char* HeltecV4Board::getShutdownReasonString(uint8_t reason) {
+  static char buf[64];
+  const char* what = reason == LOW_BATT_KIND_LOW      ? "Low-battery sleep"
+                   : reason == LOW_BATT_KIND_BROWNOUT ? "Brownout sleep"
+                   : "None";
+  snprintf(buf, sizeof(buf), "%s (brownouts since power-on: %u)", what, (unsigned)low_batt_boot_brownouts);
+  return buf;
 }
 #endif

@@ -12,6 +12,7 @@
 #define SHUTDOWN_REASON_LOW_VOLTAGE   0x4C  // 'L' - Runtime low voltage threshold
 #define SHUTDOWN_REASON_USER          0x55  // 'U' - User requested powerOff()
 #define SHUTDOWN_REASON_BOOT_PROTECT  0x42  // 'B' - Boot voltage protection
+#define SHUTDOWN_REASON_POWER_FAIL    0x50  // 'P' - solar-fixes: power-fail warning (VDD < 2.8 V)
 
 // Boards provide this struct with their hardware-specific settings and callbacks.
 struct PowerMgtConfig {
